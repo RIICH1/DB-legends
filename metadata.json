@@ -1,0 +1,6 @@
+{
+  "name": "Legends Coach",
+  "description": "Asistente móvil de cuenta para Dragon Ball Legends. Analiza tus personajes, calcula prioridades y te recomienda qué jugar hoy y qué evitar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

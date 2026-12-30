@@ -1,11 +1,73 @@
-<div align="center">
+# Legends Coach — APK Android (Capacitor + GitHub Actions)
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Asistente móvil de cuenta para **Dragon Ball Legends** (`com.legendscoach.app`).  
+La app web se empaqueta como APK nativo con **Capacitor 6** (sin depender de PWA ni del navegador), con pantalla vertical fija, fondo negro puro (`#000000`), ícono/splash generados desde el catálogo real y permiso mínimo (`INTERNET`).
 
-  <h1>Built with AI Studio</h2>
+---
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## 1. Descargar e instalar el APK desde GitHub Actions (en el celular)
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+1. Abrí tu repositorio en **GitHub** desde el navegador del celular.
+2. Tocá la pestaña **Actions**.
+3. Entrá al último run verde de **Build Android APK** (o ejecutalo a mano con **Run workflow** en la rama `main`).
+4. Bajá hasta la sección **Artifacts** y tocá **`legends-coach.apk`** para descargarlo.
+5. Descomprimí el `.zip` que descarga GitHub (con *Files* o tu explorador de archivos) para obtener `legends-coach.apk`.
+6. Tocá `legends-coach.apk` y aceptá **Instalar** (si Android pregunta, permití *"Instalar apps desconocidas"* para tu app de archivos).
 
-</div>
+> **Primera prueba recomendada:** instalá el APK, cargá 2 o 3 personajes en `MI CAJA`, cerrá la app por completo, volvé a abrirla y confirmá que siguen ahí antes de cargar toda tu caja.
+
+---
+
+## 2. Cómo actualizar SIN perder MI CAJA
+
+- La app usa siempre el mismo `appId`: **`com.legendscoach.app`**.
+- **Nunca desinstales** la app antes de actualizar: descargá el APK nuevo e instalalo **encima**.
+- **Clave importante para GitHub Actions:** las máquinas de GitHub son nuevas en cada run, así que si no se guarda la firma en *Secrets*, Gradle genera un `debug.keystore` distinto cada vez y Android rechaza instalar encima. Para garantizar **siempre la misma firma**:
+  1. Generá un keystore debug una sola vez en tu compu (o usá tu `~/.android/debug.keystore` existente):
+     ```bash
+     keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+     ```
+  2. Convertilo a base64:
+     ```bash
+     base64 -w 0 debug.keystore
+     ```
+  3. Pegá ese texto en GitHub → **Settings → Secrets and variables → Actions → New repository secret**:
+     - Name: `ANDROID_DEBUG_KEYSTORE_BASE64`
+     - Value: el texto base64.
+  - No subas nunca el archivo `.keystore` al repositorio.
+
+---
+
+## 3. Exportar e importar respaldo (JSON)
+
+Todo se guarda automáticamente en **IndexedDB** dentro del WebView (sin botón *Guardar*), y además podés llevar una copia externa:
+
+- **Exportar:** entrá a **`CUENTA → Respaldo de tu caja (JSON) → Exportar / Compartir JSON`**. En Android se abre el menú nativo de compartir para mandarlo a **WhatsApp** (por ejemplo a tu chat propio) o **Google Drive**.
+- **Importar:** entrá a **`CUENTA → Importar archivo JSON`**, elegí el `.json` guardado y se restaura toda tu cuenta y `MI CAJA` automáticamente.
+- La app te avisa en `HOY` y `CUENTA` si llevás **más de 7 días** sin exportar un respaldo.
+
+---
+
+## 4. Cómo pasar a versión Release firmada (sin subir la clave al repo)
+
+`android/app/build.gradle` ya está preparado para firmar `release` leyendo únicamente variables de entorno:
+
+1. Creá tu keystore privado (fuera del repo):
+   ```bash
+   keytool -genkey -v -keystore legends-coach-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias legendscoach
+   ```
+2. Guardá en **GitHub Secrets**:
+   - `ANDROID_KEYSTORE_BASE64` (`base64 -w 0 legends-coach-release.jks`)
+   - `ANDROID_KEYSTORE_PASSWORD`
+   - `ANDROID_KEY_ALIAS` (`legendscoach`)
+   - `ANDROID_KEY_PASSWORD`
+3. En `.github/workflows/android.yml`, decodificá `ANDROID_KEYSTORE_BASE64` a un archivo temporal (`$RUNNER_TEMP/release.jks`), exportá `ANDROID_KEYSTORE_PATH` y cambiá `./gradlew assembleDebug` por `./gradlew assembleRelease`.
+4. **No commitees nunca** archivos `.jks`, `.keystore` ni contraseñas.
+
+---
+
+## Scripts útiles
+
+- `npm run build` — Compila la web en `dist/`.
+- `npm run cap:sync` — Copia `dist/` y plugins dentro de `android/`.
+- `npm run build:android` — Ejecuta `build` + `cap:sync` en un paso.
