@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Legends Coach</string>
+    <string name="title_activity_main">Legends Coach</string>
+    <string name="package_name">com.legendscoach.app</string>
+    <string name="custom_url_scheme">com.legendscoach.app</string>
+</resources>
