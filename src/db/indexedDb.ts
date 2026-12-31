@@ -8,12 +8,55 @@ const ACCOUNT_KEY = 'account';
 
 export function getDefaultAccount(): AccountState {
   return {
-    profileName: 'Mi Cuenta DBL',
+    profileName: 'RIICHI',
     mainTag: 'Saiyajin',
     focusMode: 'pvp',
     lastBackupAt: null,
     completedTasksByDate: {},
     updatedAt: new Date().toISOString(),
+    playerLevel: 0,
+    diamonds: 0,
+    energy: 0,
+    maxEnergy: 100,
+    playStyle: 'Competitivo',
+    legendsRanking: false,
+    favoriteCharacterId: undefined,
+  };
+}
+
+function hydrateAccount(raw?: Partial<AccountState>): AccountState {
+  const base = getDefaultAccount();
+  if (!raw) return base;
+  return {
+    ...base,
+    ...raw,
+    profileName:
+      typeof raw.profileName === 'string' && raw.profileName.trim()
+        ? raw.profileName
+        : base.profileName,
+    playerLevel: typeof raw.playerLevel === 'number' && Number.isFinite(raw.playerLevel)
+      ? Math.max(0, Math.round(raw.playerLevel))
+      : 0,
+    diamonds: typeof raw.diamonds === 'number' && Number.isFinite(raw.diamonds)
+      ? Math.max(0, Math.round(raw.diamonds))
+      : 0,
+    energy: typeof raw.energy === 'number' && Number.isFinite(raw.energy)
+      ? Math.max(0, Math.round(raw.energy))
+      : 0,
+    maxEnergy: typeof raw.maxEnergy === 'number' && Number.isFinite(raw.maxEnergy)
+      ? Math.max(1, Math.round(raw.maxEnergy))
+      : 100,
+    playStyle:
+      raw.playStyle === 'Casual' || raw.playStyle === 'Competitivo' || raw.playStyle === 'Hardcore'
+        ? raw.playStyle
+        : 'Competitivo',
+    legendsRanking: Boolean(raw.legendsRanking ?? false),
+    favoriteCharacterId:
+      typeof raw.favoriteCharacterId === 'string' ? raw.favoriteCharacterId : undefined,
+    completedTasksByDate:
+      raw.completedTasksByDate && typeof raw.completedTasksByDate === 'object'
+        ? raw.completedTasksByDate
+        : {},
   };
 }
 
@@ -52,8 +95,8 @@ export async function loadAllData(): Promise<{
       const tx = db.transaction(STORE_META, 'readonly');
       const req = tx.objectStore(STORE_META).get(ACCOUNT_KEY);
       req.onsuccess = () => {
-        const val = req.result as AccountState | undefined;
-        resolve(val ? { ...getDefaultAccount(), ...val } : getDefaultAccount());
+        const val = req.result as Partial<AccountState> | undefined;
+        resolve(hydrateAccount(val));
       };
       req.onerror = () => reject(req.error);
     }),

@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react';
-import { CalendarCheck, LayoutGrid, UserCog } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { AppLayout } from './components/AppLayout';
+import { CajaView } from './components/CajaView';
+import { CuentaView } from './components/CuentaView';
+import { HoyView } from './components/HoyView';
 import { EQUIPMENT_PRESETS, INITIAL_CATALOG } from './data/catalog';
 import {
   clearAllData,
@@ -10,9 +13,6 @@ import {
   saveAccount,
   upsertRosterUnit,
 } from './db/indexedDb';
-import { CajaView } from './components/CajaView';
-import { CuentaView } from './components/CuentaView';
-import { HoyView } from './components/HoyView';
 import type {
   AccountState,
   AppTab,
@@ -63,6 +63,12 @@ export default function App() {
     };
   }, []);
 
+  const favoriteCharacter = useMemo(() => {
+    const found = INITIAL_CATALOG.find((c) => c.id === account.favoriteCharacterId);
+    if (!found) return undefined;
+    return { name: found.name, image: found.image };
+  }, [account.favoriteCharacterId]);
+
   const handleUpdateAccount = (patch: Partial<AccountState>) => {
     setAccount((prev) => {
       const next: AccountState = {
@@ -73,6 +79,15 @@ export default function App() {
       void saveAccount(next);
       return next;
     });
+  };
+
+  const handleOpenSettings = () => {
+    setActiveTab('settings');
+    window.setTimeout(() => {
+      document
+        .getElementById('favorite-character-section')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
   };
 
   const handleChangeFocus = (mode: FocusMode) => {
@@ -155,34 +170,27 @@ export default function App() {
   const overdue = isBackupOverdue(account.lastBackupAt, roster.length);
 
   return (
-    <div className="min-h-screen bg-black text-white">
-      <div className="mx-auto flex min-h-screen max-w-[480px] flex-col bg-black sm:border-x sm:border-[#1B1B20]">
-        {/* Header */}
-        <header className="safe-pt sticky top-0 z-30 border-b border-[#19191E] bg-black/95 px-4 pb-3 backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="font-display text-3xl font-extrabold uppercase leading-none tracking-wider text-white">
-                Legends <span className="text-[#FFD60A]">Coach</span>
-              </h1>
-              <p className="mt-1 font-mono-num text-[10px] uppercase tracking-[0.14em] text-zinc-500">
-                {activeTab === 'hoy' && 'Qué jugar hoy y qué evitar'}
-                {activeTab === 'caja' && `MI CAJA · ${roster.length} unidades`}
-                {activeTab === 'cuenta' && 'Cuenta y respaldo JSON'}
-              </p>
-            </div>
-            <div className="rounded-lg border border-[#232329] bg-[#0B0B0D] px-2.5 py-1.5 font-mono-num text-[10px] font-bold uppercase tracking-wider text-zinc-300">
-              {account.focusMode}
-            </div>
-          </div>
-        </header>
-
-        {/* Main view */}
-        <main className="flex-1 px-4 pt-4 pb-24">
-          {!hydrated ? (
-            <div className="flex h-48 items-center justify-center">
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#FFD60A] border-t-transparent" />
-            </div>
-          ) : activeTab === 'hoy' ? (
+    <AppLayout
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      playerLevel={account.playerLevel ?? 0}
+      playerName={account.profileName}
+      diamonds={account.diamonds ?? 0}
+      favoriteCharacter={favoriteCharacter}
+      onOpenSettings={handleOpenSettings}
+      backupOverdue={overdue}
+      toast={toast}
+    >
+      {!hydrated ? (
+        <div className="space-y-3" aria-label="Cargando datos locales">
+          <div className="h-28 animate-pulse rounded-2xl border border-[#1E1E24] bg-[#0B0B0D]" />
+          <div className="h-20 animate-pulse rounded-xl border border-[#1E1E24] bg-[#0B0B0D]" />
+          <div className="h-20 animate-pulse rounded-xl border border-[#1E1E24] bg-[#0B0B0D]" />
+          <div className="h-20 animate-pulse rounded-xl border border-[#1E1E24] bg-[#0B0B0D]" />
+        </div>
+      ) : (
+        <div key={activeTab} className="tab-enter">
+          {activeTab === 'hoy' ? (
             <HoyView
               catalog={INITIAL_CATALOG}
               roster={roster}
@@ -197,6 +205,8 @@ export default function App() {
             <CajaView
               catalog={INITIAL_CATALOG}
               roster={roster}
+              mainTag={account.mainTag}
+              focusMode={account.focusMode}
               editingUnitId={editingUnitId}
               onSetEditingUnitId={setEditingUnitId}
               onUpsertUnit={handleUpsertUnit}
@@ -216,67 +226,8 @@ export default function App() {
               onNotify={notify}
             />
           )}
-        </main>
-
-        {/* Toast */}
-        {toast && (
-          <div className="pointer-events-none fixed bottom-20 left-1/2 z-50 w-[90%] max-w-[420px] -translate-x-1/2">
-            <div
-              className={`rounded-xl border px-3.5 py-2.5 text-center text-xs font-semibold shadow-2xl ${
-                toast.tone === 'warn'
-                  ? 'border-[#FF9F0A]/50 bg-[#1A1205] text-[#FFD60A]'
-                  : 'border-[#30D158]/40 bg-[#0B120D] text-[#30D158]'
-              }`}
-            >
-              {toast.text}
-            </div>
-          </div>
-        )}
-
-        {/* Fixed Bottom Navigation */}
-        <nav
-          aria-label="Navegación principal"
-          className="safe-pb fixed bottom-0 left-1/2 z-40 w-full max-w-[480px] -translate-x-1/2 border-t border-[#1E1E24] bg-black/95 px-2 pt-2 backdrop-blur-md"
-        >
-          <div className="grid grid-cols-3 gap-1">
-            <button
-              type="button"
-              onClick={() => setActiveTab('hoy')}
-              className={`flex flex-col items-center gap-1 rounded-xl py-1.5 transition ${
-                activeTab === 'hoy' ? 'text-[#FFD60A]' : 'text-zinc-500 hover:text-zinc-300'
-              }`}
-            >
-              <CalendarCheck className="h-5 w-5" />
-              <span className="font-mono-num text-[10px] font-bold tracking-wider">HOY</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('caja')}
-              className={`flex flex-col items-center gap-1 rounded-xl py-1.5 transition ${
-                activeTab === 'caja' ? 'text-[#FFD60A]' : 'text-zinc-500 hover:text-zinc-300'
-              }`}
-            >
-              <LayoutGrid className="h-5 w-5" />
-              <span className="font-mono-num text-[10px] font-bold tracking-wider">MI CAJA</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('cuenta')}
-              className={`relative flex flex-col items-center gap-1 rounded-xl py-1.5 transition ${
-                activeTab === 'cuenta' ? 'text-[#FFD60A]' : 'text-zinc-500 hover:text-zinc-300'
-              }`}
-            >
-              <div className="relative">
-                <UserCog className="h-5 w-5" />
-                {overdue && (
-                  <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-[#FF9F0A]" />
-                )}
-              </div>
-              <span className="font-mono-num text-[10px] font-bold tracking-wider">CUENTA</span>
-            </button>
-          </div>
-        </nav>
-      </div>
-    </div>
+        </div>
+      )}
+    </AppLayout>
   );
 }

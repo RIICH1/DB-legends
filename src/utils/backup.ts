@@ -44,7 +44,7 @@ export function createBackupPayload(
 ): BackupPayload {
   return {
     app: 'legends-coach',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     account,
     roster,
@@ -118,7 +118,7 @@ export function validateBackupJson(rawText: string): BackupPayload {
       id: entry.id,
       stars: Math.max(1, Math.min(14, Number(entry.stars) || 5)),
       zenkai: Math.max(0, Math.min(7, Number(entry.zenkai) || 0)),
-      level: Math.max(1000, Math.min(5000, Math.round(Number(entry.level) || 2500))),
+      level: Math.max(1, Math.min(5000, Math.round(Number(entry.level) || 2500))),
       equipment: validateEquipmentList(entry.equipment),
       artsBoost: Boolean(entry.artsBoost),
       notes: typeof entry.notes === 'string' ? entry.notes : '',
@@ -137,11 +137,16 @@ export function validateBackupJson(rawText: string): BackupPayload {
       ? rawAccount.focusMode
       : 'pvp';
 
+  const playStyle =
+    rawAccount.playStyle === 'Casual' || rawAccount.playStyle === 'Hardcore'
+      ? rawAccount.playStyle
+      : 'Competitivo';
+
   const account: AccountState = {
     profileName:
       typeof rawAccount.profileName === 'string' && rawAccount.profileName.trim()
         ? rawAccount.profileName.trim()
-        : 'Mi Cuenta DBL',
+        : 'RIICHI',
     mainTag:
       typeof rawAccount.mainTag === 'string' && rawAccount.mainTag.trim()
         ? rawAccount.mainTag.trim()
@@ -158,11 +163,33 @@ export function validateBackupJson(rawText: string): BackupPayload {
         ? (rawAccount.completedTasksByDate as Record<string, string[]>)
         : {},
     updatedAt: new Date().toISOString(),
+    playerLevel:
+      typeof rawAccount.playerLevel === 'number' && Number.isFinite(rawAccount.playerLevel)
+        ? Math.max(0, Math.round(rawAccount.playerLevel))
+        : 0,
+    diamonds:
+      typeof rawAccount.diamonds === 'number' && Number.isFinite(rawAccount.diamonds)
+        ? Math.max(0, Math.round(rawAccount.diamonds))
+        : 0,
+    energy:
+      typeof rawAccount.energy === 'number' && Number.isFinite(rawAccount.energy)
+        ? Math.max(0, Math.round(rawAccount.energy))
+        : 0,
+    maxEnergy:
+      typeof rawAccount.maxEnergy === 'number' && Number.isFinite(rawAccount.maxEnergy)
+        ? Math.max(1, Math.round(rawAccount.maxEnergy))
+        : 100,
+    playStyle,
+    legendsRanking: Boolean(rawAccount.legendsRanking ?? false),
+    favoriteCharacterId:
+      typeof rawAccount.favoriteCharacterId === 'string'
+        ? rawAccount.favoriteCharacterId
+        : undefined,
   };
 
   return {
     app: 'legends-coach',
-    version: 1,
+    version: 2,
     exportedAt: typeof obj.exportedAt === 'string' ? obj.exportedAt : new Date().toISOString(),
     account,
     roster: validRoster,

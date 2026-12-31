@@ -6,7 +6,9 @@ export type RoleType = 'Ataque' | 'Defensa' | 'Apoyo' | 'Ráfaga';
 
 export type FocusMode = 'pvp' | 'coop' | 'historia';
 
-export type AppTab = 'hoy' | 'caja' | 'cuenta';
+export type PlayStyle = 'Casual' | 'Competitivo' | 'Hardcore';
+
+export type AppTab = 'hoy' | 'caja' | 'settings';
 
 export type StatMilestoneLevel = 1000 | 2000 | 3000 | 4000 | 5000;
 
@@ -60,7 +62,7 @@ export interface OwnedCharacter {
   id: string;
   stars: number; // 1–14
   zenkai: number; // 0–7
-  level: number; // 1000–5000
+  level: number; // 1–5000
   equipment: Equipment[];
   artsBoost: boolean;
   notes: string;
@@ -72,6 +74,9 @@ export interface DailyTask {
   title: string;
   detail: string;
   category: 'pvp' | 'recursos' | 'equipo' | 'evento';
+  rewardDiamonds: number | null; // null = variable
+  rewardLabel: string;
+  steps: string[];
 }
 
 export interface AccountState {
@@ -81,11 +86,19 @@ export interface AccountState {
   lastBackupAt: string | null;
   completedTasksByDate: Record<string, string[]>;
   updatedAt: string;
+  // v1.1.0 (optional for backward compatibility with v1 backups)
+  playerLevel?: number;
+  diamonds?: number;
+  energy?: number;
+  maxEnergy?: number;
+  playStyle?: PlayStyle;
+  legendsRanking?: boolean;
+  favoriteCharacterId?: string;
 }
 
 export interface BackupPayload {
   app: 'legends-coach';
-  version: 1;
+  version: 1 | 2;
   exportedAt: string;
   account: AccountState;
   roster: OwnedCharacter[];
