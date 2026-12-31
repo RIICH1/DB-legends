@@ -1,4 +1,42 @@
-import type { AccountState, BackupPayload, OwnedCharacter } from '../types';
+import type { AccountState, BackupPayload, Equipment, OwnedCharacter } from '../types';
+
+function validateNumericRecord<K extends string>(
+  raw: unknown,
+  allowedKeys: readonly K[],
+): Partial<Record<K, number>> | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const out: Partial<Record<K, number>> = {};
+  let hasAny = false;
+  for (const key of allowedKeys) {
+    const val = obj[key];
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      out[key] = val;
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : undefined;
+}
+
+function validateEquipmentList(raw: unknown): Equipment[] {
+  if (!Array.isArray(raw)) return [];
+  const fixedKeys = ['hp', 'strikeDamage', 'artsDamage', 'blastDamage', 'kiRecovery'] as const;
+  const percentKeys = ['hp', 'strikeDamage', 'artsDamage', 'blastDamage'] as const;
+
+  const list: Equipment[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const eq = item as Record<string, unknown>;
+    if (typeof eq.id !== 'string' || typeof eq.name !== 'string') continue;
+    list.push({
+      id: eq.id,
+      name: eq.name,
+      fixedBonuses: validateNumericRecord(eq.fixedBonuses, fixedKeys),
+      percentBonuses: validateNumericRecord(eq.percentBonuses, percentKeys),
+    });
+  }
+  return list.slice(0, 3);
+}
 
 export function createBackupPayload(
   account: AccountState,
@@ -80,6 +118,8 @@ export function validateBackupJson(rawText: string): BackupPayload {
       id: entry.id,
       stars: Math.max(1, Math.min(14, Number(entry.stars) || 5)),
       zenkai: Math.max(0, Math.min(7, Number(entry.zenkai) || 0)),
+      level: Math.max(1000, Math.min(5000, Math.round(Number(entry.level) || 2500))),
+      equipment: validateEquipmentList(entry.equipment),
       artsBoost: Boolean(entry.artsBoost),
       notes: typeof entry.notes === 'string' ? entry.notes : '',
       updatedAt:

@@ -1,4 +1,13 @@
-import type { CatalogCharacter, DailyTask, ElementType, RarityType } from '../types';
+import type {
+  CatalogCharacter,
+  CharacterStats,
+  DailyTask,
+  ElementType,
+  Equipment,
+  RarityType,
+  RoleType,
+  StatMilestoneLevel,
+} from '../types';
 
 export const ELEMENT_META: Record<
   ElementType,
@@ -91,7 +100,100 @@ export const ALL_TAGS = [
   'Vegeta Clan',
 ];
 
-export const INITIAL_CATALOG: CatalogCharacter[] = [
+export const EQUIPMENT_PRESETS: Equipment[] = [
+  {
+    id: 'eq-plat-warrior',
+    name: 'Guerrero Definitivo (Platino)',
+    fixedBonuses: { hp: 32000, strikeDamage: 4800, kiRecovery: 42.5 },
+    percentBonuses: { hp: 10, strikeDamage: 18, artsDamage: 8 },
+  },
+  {
+    id: 'eq-hybrid-awake',
+    name: 'Despertar del Híbrido',
+    fixedBonuses: { blastDamage: 5200, artsDamage: 2400, kiRecovery: 38.0 },
+    percentBonuses: { blastDamage: 20, artsDamage: 10 },
+  },
+  {
+    id: 'eq-fusion-potara',
+    name: 'Potara Inquebrantable',
+    fixedBonuses: { hp: 28000, strikeDamage: 3500, blastDamage: 3500 },
+    percentBonuses: { hp: 12, strikeDamage: 12, blastDamage: 12 },
+  },
+  {
+    id: 'eq-god-ki-wall',
+    name: 'Muralla Divina',
+    fixedBonuses: { hp: 46000, kiRecovery: 55.2 },
+    percentBonuses: { hp: 15, artsDamage: 6 },
+  },
+  {
+    id: 'eq-rush-breaker',
+    name: 'Rompe-Cadenas S',
+    fixedBonuses: { strikeDamage: 4200, blastDamage: 4200, artsDamage: 3100 },
+    percentBonuses: { strikeDamage: 14, blastDamage: 14, artsDamage: 12 },
+  },
+  {
+    id: 'eq-ki-master',
+    name: 'Dominio del Ki (Oro)',
+    fixedBonuses: { kiRecovery: 112.4, hp: 18000, artsDamage: 1800 },
+    percentBonuses: { hp: 6, blastDamage: 10 },
+  },
+];
+
+type RawCatalogCharacter = Omit<CatalogCharacter, 'statsByLevel'>;
+
+const LEVEL_CURVE: Record<StatMilestoneLevel, number> = {
+  1000: 0.24,
+  2000: 0.44,
+  3000: 0.65,
+  4000: 0.84,
+  5000: 1.0,
+};
+
+function buildStatsByLevel(unit: RawCatalogCharacter): Record<StatMilestoneLevel, CharacterStats> {
+  const rarityFactor: Record<RarityType, number> = {
+    ULTRA: 1.12,
+    LL: 1.04,
+    SPARKING: 0.94,
+  };
+
+  const roleProfile: Record<
+    RoleType,
+    { hp: number; strike: number; blast: number; arts: number; ki: number }
+  > = {
+    Ataque: { hp: 2380000, strike: 274000, blast: 248000, arts: 142000, ki: 2420.4 },
+    Ráfaga: { hp: 2350000, strike: 244000, blast: 278000, arts: 145000, ki: 2495.8 },
+    Defensa: { hp: 2720000, strike: 238000, blast: 236000, arts: 132000, ki: 2360.2 },
+    Apoyo: { hp: 2510000, strike: 234000, blast: 238000, arts: 136000, ki: 2585.6 },
+  };
+
+  const rMult = rarityFactor[unit.rarity];
+  const ageOffset = 1 + Math.max(-0.12, Math.min(0.08, (unit.year - 2023) * 0.04));
+  const metaOffset = 0.94 + (unit.baseMetaScore / 100) * 0.1;
+  const profile = roleProfile[unit.role];
+  const totalMult = rMult * ageOffset * metaOffset;
+
+  const makeLevel = (level: StatMilestoneLevel): CharacterStats => {
+    const f = LEVEL_CURVE[level];
+    return {
+      level,
+      hp: Math.floor(profile.hp * totalMult * f),
+      strikeDamage: Math.floor(profile.strike * totalMult * f),
+      artsDamage: Math.floor(profile.arts * totalMult * f),
+      blastDamage: Math.floor(profile.blast * totalMult * f),
+      kiRecovery: Number((profile.ki * (0.72 + 0.28 * f)).toFixed(1)),
+    };
+  };
+
+  return {
+    1000: makeLevel(1000),
+    2000: makeLevel(2000),
+    3000: makeLevel(3000),
+    4000: makeLevel(4000),
+    5000: makeLevel(5000),
+  };
+}
+
+const RAW_INITIAL_CATALOG: RawCatalogCharacter[] = [
   {
     id: 'ul-ssj2-gohan',
     code: 'UL-01',
@@ -611,6 +713,11 @@ export const INITIAL_CATALOG: CatalogCharacter[] = [
     coachNote: 'Excelente comodín F2P para Historia y banca de Vida en equipos Saiyajin.',
   },
 ];
+
+export const INITIAL_CATALOG: CatalogCharacter[] = RAW_INITIAL_CATALOG.map((unit) => ({
+  ...unit,
+  statsByLevel: buildStatsByLevel(unit),
+}));
 
 export const DAILY_TASKS: DailyTask[] = [
   {

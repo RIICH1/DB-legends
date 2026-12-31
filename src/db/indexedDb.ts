@@ -60,7 +60,23 @@ export async function loadAllData(): Promise<{
     new Promise<OwnedCharacter[]>((resolve, reject) => {
       const tx = db.transaction(STORE_ROSTER, 'readonly');
       const req = tx.objectStore(STORE_ROSTER).getAll();
-      req.onsuccess = () => resolve((req.result as OwnedCharacter[]) ?? []);
+      req.onsuccess = () => {
+        const raw = (req.result as Partial<OwnedCharacter>[]) ?? [];
+        const normalized: OwnedCharacter[] = raw
+          .filter((item): item is Partial<OwnedCharacter> & { id: string } => typeof item.id === 'string')
+          .map((item) => ({
+            id: item.id,
+            stars: typeof item.stars === 'number' ? item.stars : 5,
+            zenkai: typeof item.zenkai === 'number' ? item.zenkai : 0,
+            level: typeof item.level === 'number' ? item.level : 2500,
+            equipment: Array.isArray(item.equipment) ? item.equipment : [],
+            artsBoost: Boolean(item.artsBoost),
+            notes: typeof item.notes === 'string' ? item.notes : '',
+            updatedAt:
+              typeof item.updatedAt === 'string' ? item.updatedAt : new Date().toISOString(),
+          }));
+        resolve(normalized);
+      };
       req.onerror = () => reject(req.error);
     }),
   ]);

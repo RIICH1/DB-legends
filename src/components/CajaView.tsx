@@ -9,13 +9,15 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { ELEMENT_META, RARITY_META } from '../data/catalog';
+import { ELEMENT_META, EQUIPMENT_PRESETS, RARITY_META } from '../data/catalog';
 import type {
   CatalogCharacter,
   ElementType,
+  Equipment,
   OwnedCharacter,
   RarityType,
 } from '../types';
+import { CharacterStatProjection } from './CharacterStatProjection';
 import { StarRating } from './StarRating';
 
 interface CajaViewProps {
@@ -84,6 +86,8 @@ export function CajaView({
       id: cat.id,
       stars: defaultStars,
       zenkai: 0,
+      level: 2500,
+      equipment: [],
       artsBoost: false,
       notes: '',
       updatedAt: new Date().toISOString(),
@@ -128,21 +132,40 @@ export function CajaView({
     }
   };
 
+  const buildFallbackOwned = (cat: CatalogCharacter): OwnedCharacter => ({
+    id: cat.id,
+    stars: cat.rarity === 'ULTRA' ? 5 : 6,
+    zenkai: 0,
+    level: 2500,
+    equipment: [],
+    artsBoost: false,
+    notes: '',
+    updatedAt: new Date().toISOString(),
+  });
+
   const updateEditingField = (patch: Partial<OwnedCharacter>) => {
     if (!editingCatalog) return;
-    const base: OwnedCharacter = editingOwned ?? {
-      id: editingCatalog.id,
-      stars: editingCatalog.rarity === 'ULTRA' ? 5 : 6,
-      zenkai: 0,
-      artsBoost: false,
-      notes: '',
-      updatedAt: new Date().toISOString(),
-    };
+    const base = editingOwned ?? buildFallbackOwned(editingCatalog);
     onUpsertUnit({
       ...base,
       ...patch,
       updatedAt: new Date().toISOString(),
     });
+  };
+
+  const toggleEquipment = (item: Equipment) => {
+    if (!editingCatalog) return;
+    const base = editingOwned ?? buildFallbackOwned(editingCatalog);
+    const exists = base.equipment.some((eq) => eq.id === item.id);
+    if (exists) {
+      updateEditingField({ equipment: base.equipment.filter((eq) => eq.id !== item.id) });
+      return;
+    }
+    if (base.equipment.length >= 3) {
+      updateEditingField({ equipment: [...base.equipment.slice(1), item] });
+      return;
+    }
+    updateEditingField({ equipment: [...base.equipment, item] });
   };
 
   return (
@@ -355,6 +378,9 @@ export function CajaView({
                   {owned ? (
                     <div className="mt-1 flex items-center gap-2">
                       <StarRating stars={owned.stars} compact />
+                      <span className="rounded bg-zinc-900 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-sky-400">
+                        Nv.{owned.level}
+                      </span>
                       {owned.zenkai > 0 && (
                         <span className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-[#FFD60A]">
                           Z{owned.zenkai}
@@ -397,7 +423,7 @@ export function CajaView({
           onClick={() => onSetEditingUnitId(null)}
         >
           <div
-            className="w-full max-w-[480px] rounded-t-3xl border border-[#2A2A32] bg-[#0C0C0F] p-5 pb-7 sm:rounded-3xl"
+            className="max-h-[90vh] w-full max-w-[480px] overflow-y-auto rounded-t-3xl border border-[#2A2A32] bg-[#0C0C0F] p-5 pb-7 sm:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -534,6 +560,79 @@ export function CajaView({
                   }`}
                 />
               </button>
+            </div>
+
+            {/* Level control */}
+            <div className="mt-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-zinc-300">Nivel actual</span>
+                <span className="font-mono-num text-sm font-bold text-sky-400">
+                  Nv. {editingOwned?.level ?? 2500} / 5000
+                </span>
+              </div>
+              <input
+                type="range"
+                min={1000}
+                max={5000}
+                step={100}
+                value={editingOwned?.level ?? 2500}
+                onChange={(e) => updateEditingField({ level: Number(e.target.value) })}
+                className="mt-2 h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-zinc-800 accent-sky-400"
+              />
+              <div className="mt-2 grid grid-cols-5 gap-1">
+                {[1000, 2000, 2500, 3500, 5000].map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => updateEditingField({ level: lvl })}
+                    className={`rounded-lg border py-1 font-mono-num text-[10px] font-bold transition ${
+                      (editingOwned?.level ?? 2500) === lvl
+                        ? 'border-sky-400 bg-sky-400 text-black'
+                        : 'border-[#232329] bg-black text-zinc-400'
+                    }`}
+                  >
+                    {lvl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Equipment slots (up to 3) */}
+            <div className="mt-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-zinc-300">Equipamiento</span>
+                <span className="font-mono-num text-xs font-bold text-zinc-400">
+                  {(editingOwned?.equipment ?? []).length}/3 ranuras
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {EQUIPMENT_PRESETS.map((eq) => {
+                  const active = (editingOwned?.equipment ?? []).some((e) => e.id === eq.id);
+                  return (
+                    <button
+                      key={eq.id}
+                      type="button"
+                      onClick={() => toggleEquipment(eq)}
+                      className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                        active
+                          ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
+                          : 'border-[#232329] bg-black text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {active ? '✓ ' : '+ '}
+                      {eq.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Stat Projection Calculator */}
+            <div className="mt-4">
+              <CharacterStatProjection
+                catalog={editingCatalog}
+                owned={editingOwned ?? buildFallbackOwned(editingCatalog)}
+              />
             </div>
 
             {/* Notes */}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CalendarCheck, LayoutGrid, UserCog } from 'lucide-react';
-import { INITIAL_CATALOG } from './data/catalog';
+import { EQUIPMENT_PRESETS, INITIAL_CATALOG } from './data/catalog';
 import {
   clearAllData,
   deleteRosterUnit,
@@ -23,10 +23,10 @@ import type {
 import { getTodayKey, isBackupOverdue } from './utils/coach';
 
 const STARTER_IDS = [
-  { id: 'ul-ssj4-gogeta', stars: 5, zenkai: 0 },
-  { id: 'll-super-vegito-fuse', stars: 6, zenkai: 0 },
-  { id: 'll-cmz', stars: 7, zenkai: 3 },
-  { id: 'll-dragon-fist', stars: 4, zenkai: 0 },
+  { id: 'ul-ssj4-gogeta', stars: 5, zenkai: 0, level: 2500, eqIds: ['eq-plat-warrior', 'eq-fusion-potara'] },
+  { id: 'll-super-vegito-fuse', stars: 6, zenkai: 0, level: 3000, eqIds: ['eq-fusion-potara'] },
+  { id: 'll-cmz', stars: 7, zenkai: 3, level: 3500, eqIds: [] },
+  { id: 'll-dragon-fist', stars: 4, zenkai: 0, level: 2000, eqIds: [] },
 ];
 
 export default function App() {
@@ -121,6 +121,8 @@ export default function App() {
       id: s.id,
       stars: s.stars,
       zenkai: s.zenkai,
+      level: s.level,
+      equipment: EQUIPMENT_PRESETS.filter((eq) => s.eqIds.includes(eq.id)),
       artsBoost: s.id === 'ul-ssj4-gogeta',
       notes: '',
       updatedAt: now,

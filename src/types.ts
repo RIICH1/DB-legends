@@ -8,6 +8,33 @@ export type FocusMode = 'pvp' | 'coop' | 'historia';
 
 export type AppTab = 'hoy' | 'caja' | 'cuenta';
 
+export type StatMilestoneLevel = 1000 | 2000 | 3000 | 4000 | 5000;
+
+export interface CharacterStats {
+  level: number;
+  hp: number;
+  strikeDamage: number;
+  artsDamage: number;
+  blastDamage: number;
+  kiRecovery: number;
+}
+
+export interface Equipment {
+  id: string;
+  name: string;
+  fixedBonuses?: Partial<Omit<CharacterStats, 'level'>>;
+  percentBonuses?: Partial<
+    Record<'hp' | 'strikeDamage' | 'artsDamage' | 'blastDamage', number>
+  >;
+}
+
+export interface StatProjection {
+  current: CharacterStats;
+  target: CharacterStats;
+  difference: CharacterStats;
+  equipmentImpact: CharacterStats;
+}
+
 export interface CatalogCharacter {
   id: string;
   code: string;
@@ -26,12 +53,15 @@ export interface CatalogCharacter {
   coachNote: string;
   avoidNote?: string;
   image?: string;
+  statsByLevel: Record<StatMilestoneLevel, CharacterStats>;
 }
 
 export interface OwnedCharacter {
   id: string;
   stars: number; // 1–14
   zenkai: number; // 0–7
+  level: number; // 1000–5000
+  equipment: Equipment[];
   artsBoost: boolean;
   notes: string;
   updatedAt: string; // ISO
