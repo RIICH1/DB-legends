@@ -1,12 +1,15 @@
-name: Build Android APK
+name: Build Android APK & OTA Web Bundle
 
 on:
   push:
     branches: ["main"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  build-apk:
+  build-and-publish:
     runs-on: ubuntu-latest
 
     steps:
@@ -26,14 +29,121 @@ jobs:
             npm install
           fi
 
+      - name: Read App Version
+        id: meta
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "App version: $VERSION"
+
+      - name: Build Web
+        run: npm run build
+
+      - name: Package OTA bundle (index.html at zip root)
+        run: |
+          rm -f bundle.zip
+          (cd dist && zip -r ../bundle.zip .)
+
+      - name: Compute SHA-256 Checksum
+        id: checksum
+        run: |
+          SUM=$(sha256sum bundle.zip | awk '{print $1}')
+          echo "sha256=$SUM" >> "$GITHUB_OUTPUT"
+          echo "Checksum: $SUM"
+
+      - name: Upload bundle.zip to web-latest release
+        id: release_upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          REPO="${{ github.repository }}"
+          ASSET_URL="https://github.com/${REPO}/releases/download/web-latest/bundle.zip"
+          RAW_URL="https://raw.githubusercontent.com/${REPO}/updates/bundle.zip"
+
+          if gh release view web-latest --repo "$REPO" >/dev/null 2>&1; then
+            if gh release upload web-latest bundle.zip --clobber --repo "$REPO"; then
+              echo "url=$ASSET_URL" >> "$GITHUB_OUTPUT"
+              echo "fallback_raw=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          else
+            if gh release create web-latest bundle.zip \
+              --title "Legends Coach Web Bundle (OTA)" \
+              --notes "Bundle web automático v${{ steps.meta.outputs.version }} para @capgo/capacitor-updater." \
+              --repo "$REPO"; then
+              echo "url=$ASSET_URL" >> "$GITHUB_OUTPUT"
+              echo "fallback_raw=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          echo "::warning::No se pudo subir al release web-latest; se servirá bundle.zip desde la rama updates (raw)."
+          echo "url=$RAW_URL" >> "$GITHUB_OUTPUT"
+          echo "fallback_raw=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publish manifest.json to updates branch
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          BUNDLE_URL: ${{ steps.release_upload.outputs.url }}
+          CHECKSUM: ${{ steps.checksum.outputs.sha256 }}
+          FALLBACK_RAW: ${{ steps.release_upload.outputs.fallback_raw }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          WORKTREE_DIR=$(mktemp -d)
+          if git ls-remote --exit-code --heads origin updates >/dev/null 2>&1; then
+            git fetch origin updates:updates
+            git worktree add "$WORKTREE_DIR" updates
+          else
+            git worktree add --detach "$WORKTREE_DIR"
+            (cd "$WORKTREE_DIR" && git checkout --orphan updates && git rm -rf . >/dev/null 2>&1 || true)
+          fi
+
+          cat > "$WORKTREE_DIR/manifest.json" <<EOF
+          {
+            "version": "${VERSION}",
+            "url": "${BUNDLE_URL}",
+            "checksum": "${CHECKSUM}",
+            "autoUpdate": true
+          }
+          EOF
+
+          # Copia de respaldo en raw para máxima confiabilidad sin depender de redirects/auth de releases
+          cp bundle.zip "$WORKTREE_DIR/bundle.zip"
+
+          cat > "$WORKTREE_DIR/README.md" <<'EOF'
+          # Rama `updates` — Canal OTA de Legends Coach
+
+          Esta rama es administrada automáticamente por GitHub Actions (`.github/workflows/build-android.yml`).
+          No edites `manifest.json` a mano.
+
+          - `manifest.json`: servido públicamente vía `raw.githubusercontent.com` para `@capgo/capacitor-updater`.
+          - `bundle.zip`: copia de respaldo del último bundle web (`dist/`) listo para descarga directa.
+
+          Para publicar una nueva actualización web:
+          1. Cambiá el código web en `main`.
+          2. Subí el campo `"version"` en `package.json` (SemVer, ej. `1.1.0` → `1.1.1`).
+          3. Hacé push a `main`.
+          EOF
+
+          (
+            cd "$WORKTREE_DIR"
+            git add manifest.json bundle.zip README.md
+            if git diff --cached --quiet; then
+              echo "No hay cambios en la rama updates."
+            else
+              git commit -m "ota: publish web bundle v${VERSION}"
+              git push origin HEAD:updates
+            fi
+          )
+          git worktree remove "$WORKTREE_DIR" --force
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: "zulu"
           java-version: "17"
-
-      - name: Build Web
-        run: npm run build
 
       - name: Ensure Android platform exists
         run: |
@@ -53,6 +163,6 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: legends-coach-v1.0.0
+          name: legends-coach-v${{ steps.meta.outputs.version }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30

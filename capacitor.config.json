@@ -11,5 +11,16 @@
   },
   "server": {
     "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "updateUrl": "https://raw.githubusercontent.com/RIICH1/DB-legends/updates/manifest.json",
+      "statsUrl": "",
+      "resetWhenUpdate": true,
+      "autoDeleteFailed": true,
+      "autoDeletePrevious": true,
+      "appReadyTimeout": 10000
+    }
   }
 }

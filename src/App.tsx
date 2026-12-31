@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppLayout } from './components/AppLayout';
 import { CajaView } from './components/CajaView';
 import { CuentaView } from './components/CuentaView';
 import { HoyView } from './components/HoyView';
+import { UpdateBanner } from './components/UpdateBanner';
 import { EQUIPMENT_PRESETS, INITIAL_CATALOG } from './data/catalog';
+import { useAutoUpdater } from './hooks/useAutoUpdater';
 import {
   clearAllData,
   deleteRosterUnit,
@@ -37,12 +39,14 @@ export default function App() {
   const [editingUnitId, setEditingUnitId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: 'ok' | 'warn' } | null>(null);
 
-  const notify = (text: string, tone: 'ok' | 'warn' = 'ok') => {
+  const notify = useCallback((text: string, tone: 'ok' | 'warn' = 'ok') => {
     setToast({ text, tone });
     window.setTimeout(() => {
       setToast((prev) => (prev?.text === text ? null : prev));
     }, 2600);
-  };
+  }, []);
+
+  const updater = useAutoUpdater(notify);
 
   useEffect(() => {
     let active = true;
@@ -181,6 +185,14 @@ export default function App() {
       backupOverdue={overdue}
       toast={toast}
     >
+      <UpdateBanner
+        status={updater.status}
+        progress={updater.progress}
+        pendingVersion={updater.pendingVersion}
+        onRestart={() => {
+          void updater.restartApp();
+        }}
+      />
       {!hydrated ? (
         <div className="space-y-3" aria-label="Cargando datos locales">
           <div className="h-28 animate-pulse rounded-2xl border border-[#1E1E24] bg-[#0B0B0D]" />

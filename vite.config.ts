@@ -14,8 +14,16 @@ const MIME_BY_EXT: Record<string, string> = {
   '.jpeg': 'image/jpeg',
 };
 
+const pkgJson = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8'),
+) as {version?: string};
+const APP_VERSION = pkgJson.version ?? '1.0.0';
+
 export default defineConfig(() => {
   return {
+    define: {
+      __APP_VERSION__: JSON.stringify(APP_VERSION),
+    },
     plugins: [
       react(),
       tailwindcss(),

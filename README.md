@@ -71,3 +71,26 @@ Todo se guarda automáticamente en **IndexedDB** dentro del WebView (sin botón 
 - `npm run build` — Compila la web en `dist/`.
 - `npm run cap:sync` — Copia `dist/` y plugins dentro de `android/`.
 - `npm run build:android` — Ejecuta `build` + `cap:sync` en un paso.
+
+---
+
+## 5. Auto-update: cómo publicar un update web (OTA sin reinstalar APK)
+
+La app integra **`@capgo/capacitor-updater`** en modo **self-hosted**, leyendo el manifest público desde la rama `updates`:
+
+```text
+https://raw.githubusercontent.com/RIICH1/DB-legends/updates/manifest.json
+```
+
+> **Nota técnica:** como `raw.githubusercontent.com` rechaza peticiones `POST`, la verificación en `src/hooks/useAutoUpdater.ts` usa **`GET`** directo contra `manifest.json`, descarga con validación SHA-256 y aplica el bundle al reiniciar con `CapacitorUpdater.reload()` (conservando intacto IndexedDB / **MI CAJA**).
+
+### Flujo para publicar cambios web
+1. **Primera vez solamente:** instalá el APK que incluye `@capgo/capacitor-updater`.
+2. Hacé tus cambios en React / TypeScript / Tailwind.
+3. Subí el campo `"version"` en `package.json` (SemVer, ej. `1.1.0` → `1.1.1`). **Si no subís la versión, la app asume que ya está al día.**
+4. Hacé `git push origin main`.
+5. GitHub Actions genera `bundle.zip`, calcula su checksum SHA-256, lo sube al release `web-latest` (con copia de respaldo en la rama `updates`) y actualiza `manifest.json`.
+6. La próxima vez que abras la app en tu celular, descarga el update en segundo plano y muestra el banner amarillo **"Reiniciá para aplicar la actualización"** con botón **Reiniciar**.
+
+> **Cuándo SÍ hace falta un APK nuevo:** solo cuando agregás plugins nativos, cambiás permisos, ícono, splash o `capacitor.config.json`.
+
